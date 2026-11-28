@@ -27,7 +27,13 @@ Do not follow the install instructions in `README.md` or `docs/en/get_started/in
 they are upstream docs and are stale (conda, Python 3.7/3.8, torch 1.10). `setup_env.sh` is the
 source of truth for this fork.
 
-Requirements: `uv` on PATH, an NVIDIA driver with CUDA 11.8 user-space support, and SSH access
+Without a usable GPU (e.g. a laptop), `bash setup_env.sh cpu` builds the same pinned stack with
+the CPU builds of torch/mmcv (inference only; verifies the DCNv2 op on CPU). Re-running with the
+other argument switches an existing `.venv`. The script also runs under Git Bash on Windows
+(`.venv\Scripts`; `mmocr/.mim` is copied instead of symlinked when symlinks are not permitted;
+the test-only `lanms-neo` is skipped because it has no Windows wheel and needs MSVC to build).
+
+Requirements: `uv` on PATH, an NVIDIA driver with CUDA 11.8 user-space support (cu118 build), and SSH access
 to GitHub if you prepare the TRUDI dataset (its obtainer clones via `git@github.com:matthimatik/trudi.git`).
 
 ## Quick commands
