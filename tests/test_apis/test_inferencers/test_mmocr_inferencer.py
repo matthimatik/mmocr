@@ -253,3 +253,38 @@ class TestMMOCRInferencer(TestCase):
                     osp.join(tmp_dir, 'preds', pred_dir))
                 self.assert_predictions_equal(res['predictions'][i],
                                               dumped_res)
+
+    @mock.patch('mmengine.infer.infer._load_checkpoint')
+    def test_rec_char_scores(self, mock_load):
+        mock_load.side_effect = lambda *x, **y: None
+        img_path = 'tests/data/rec_toy_dataset/imgs/1036169.jpg'
+        # attention-based recognizer: per-character scores and alternatives
+        inferencer = MMOCRInferencer(
+            rec='configs/textrecog/robust_scanner/'
+            'robustscanner_resnet31_5e_toy.py')
+        pred = inferencer(img_path)['predictions'][0]
+        for key in ('rec_texts', 'rec_scores', 'rec_char_scores',
+                    'rec_char_alts'):
+            self.assertEqual(len(pred[key]), 1)
+        text = pred['rec_texts'][0]
+        char_scores = pred['rec_char_scores'][0]
+        char_alts = pred['rec_char_alts'][0]
+        self.assertEqual(len(char_scores), len(text))
+        self.assertEqual(len(char_alts), len(text))
+        if text:
+            self.assertAlmostEqual(pred['rec_scores'][0],
+                                   float(np.mean(char_scores)))
+        for p, alts in zip(char_scores, char_alts):
+            self.assertTrue(0.0 <= p <= 1.0)
+            self.assertLessEqual(len(alts), 3)
+            probs = [prob for _, prob in alts]
+            self.assertEqual(probs, sorted(probs, reverse=True))
+            if alts:
+                self.assertGreaterEqual(p, alts[0][1])
+
+        # CTC recognizer: per-character scores, no alternatives
+        inferencer = MMOCRInferencer(rec='crnn_mini-vgg_5e_mj')
+        pred = inferencer(img_path)['predictions'][0]
+        self.assertEqual(
+            len(pred['rec_char_scores'][0]), len(pred['rec_texts'][0]))
+        self.assertEqual(pred['rec_char_alts'], [None])

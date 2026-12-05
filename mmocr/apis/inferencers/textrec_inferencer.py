@@ -35,10 +35,19 @@ class TextRecInferencer(BaseMMOCRInferencer):
             data_sample (TextRecogDataSample): The data sample to be converted.
 
         Returns:
-            dict: The output dictionary.
+            dict: The output dictionary with ``text``, ``scores`` (the mean
+            character probability), ``char_scores`` (one probability per
+            character of ``text``) and ``char_alts`` (per character, a list
+            of up to k ``[char, prob]`` alternatives sorted by descending
+            probability; None if the postprocessor does not provide them).
         """
         result = {}
         result['text'] = data_sample.pred_text.item
         score = self._array2list(data_sample.pred_text.score)
         result['scores'] = float(np.mean(score))
+        result['char_scores'] = [float(s) for s in score]
+        char_alts = data_sample.pred_text.get('char_alts', None)
+        result['char_alts'] = None if char_alts is None else [[
+            [str(c), float(p)] for c, p in step_alts
+        ] for step_alts in char_alts]
         return result

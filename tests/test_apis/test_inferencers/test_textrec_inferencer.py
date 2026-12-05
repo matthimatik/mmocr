@@ -1,4 +1,5 @@
 # Copyright (c) OpenMMLab. All rights reserved.
+import json
 import os.path as osp
 import random
 import tempfile
@@ -8,6 +9,7 @@ import mmcv
 import mmengine
 import numpy as np
 import torch
+from mmengine.structures import LabelData
 
 from mmocr.apis.inferencers import TextRecInferencer
 from mmocr.utils.check_argument import is_type_list
@@ -106,3 +108,26 @@ class TestTextRecinferencer(TestCase):
             dumped_res = mmengine.load(
                 osp.join(tmp_dir, 'preds', '1036169.json'))
             self.assert_prediction_equal(res['predictions'][0], dumped_res)
+
+    def test_pred2dict_char_scores(self):
+        data_sample = TextRecogDataSample()
+        pred_text = LabelData()
+        pred_text.item = 'ab'
+        pred_text.score = [0.9, 0.5]
+        data_sample.pred_text = pred_text
+        res = self.inferencer.pred2dict(data_sample)
+        self.assertAlmostEqual(res['scores'], 0.7)
+        self.assertEqual(res['char_scores'], [0.9, 0.5])
+        self.assertIsNone(res['char_alts'])
+
+        pred_text.char_alts = [[['c', 0.05]], [['d', 0.3], ['e', 0.1]]]
+        res = self.inferencer.pred2dict(data_sample)
+        self.assertEqual(res['char_alts'],
+                         [[['c', 0.05]], [['d', 0.3], ['e', 0.1]]])
+        # json-serializable
+        json.dumps(res)
+
+    def test_call_char_scores(self):
+        img_path = 'tests/data/rec_toy_dataset/imgs/1036169.jpg'
+        pred = self.inferencer(img_path)['predictions'][0]
+        self.assertEqual(len(pred['char_scores']), len(pred['text']))

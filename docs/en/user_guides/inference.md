@@ -315,6 +315,8 @@ By default, each `Inferencer` returns the prediction results in a dictionary for
           'det_bboxes': [...],   # 2d list of shape (N, 4), format: [min_x, min_y, max_x, max_y]
           'rec_texts': [...],  # str list of length (N,)
           'rec_scores': [...],  # float list of length (N,)
+          'rec_char_scores': [...],  # per instance, one float per character of the text
+          'rec_char_alts': [...],  # per instance, per character, up to 3 [char, prob] alternatives (None if the postprocessor does not provide them)
           'kie_labels': [...],  # node labels, length (N, )
           'kie_scores': [...],  # node scores, length (N, )
           'kie_edge_scores': [...],  # edge scores, shape (N, N)
@@ -356,7 +358,9 @@ By default, each `Inferencer` returns the prediction results in a dictionary for
         # Each instance corresponds to an input image
         {
           'text': '...',  # a string
-          'scores': 0.1,  # a float
+          'scores': 0.1,  # a float, the mean of char_scores
+          'char_scores': [...],  # one float per character of the text
+          'char_alts': [...],  # per character, up to 3 [char, prob] alternatives (None if the postprocessor does not provide them)
         },
         ...
       ]
