@@ -327,19 +327,37 @@ def main() -> None:
                         help='Minimum percentage_visible for a recognition '
                         'crop.')
     parser.add_argument('--workers', type=int, default=min(8, os.cpu_count() or 1))
+    parser.add_argument('--scene-glob',
+                        default='*',
+                        help='Only scene directories matching this glob '
+                        '(e.g. "v4_*").')
+    parser.add_argument('--exclude-scenes',
+                        default=None,
+                        help='Text file with scene names (one per line) to '
+                        'leave out, e.g. held-out evaluation scenes.')
+    parser.add_argument('--no-det',
+                        action='store_true',
+                        help='Recognition only: do not link scene images or '
+                        'write textdet.json (hard links fail across drives, '
+                        'so the images would be copied).')
     args = parser.parse_args()
 
     src = Path(args.src)
     dst = Path(args.dst)
     types = tuple(t for t in args.types.split(',') if t)
 
-    scene_dirs = sorted(d for d in src.iterdir()
-                        if d.is_dir() and (d / 'rgb.jpg').is_file())
+    excluded = set()
+    if args.exclude_scenes:
+        excluded = set(Path(args.exclude_scenes).read_text().split())
+    scene_dirs = sorted(d for d in src.glob(args.scene_glob)
+                        if d.is_dir() and (d / 'rgb.jpg').is_file()
+                        and d.name not in excluded)
     if not scene_dirs:
         raise SystemExit(f'no scene directories with rgb.jpg found in {src}')
 
     for split in ('train', 'val'):
-        (dst / split / 'textdet_imgs').mkdir(parents=True, exist_ok=True)
+        if not args.no_det:
+            (dst / split / 'textdet_imgs').mkdir(parents=True, exist_ok=True)
         (dst / split / 'textrecog_imgs').mkdir(parents=True, exist_ok=True)
 
     worker_args = [
@@ -359,8 +377,8 @@ def main() -> None:
                 skipped.append(warning)
             if split is None:
                 continue
-            link_scene_image(
-                scene_dirs[i - 1], dst / split)
+            if not args.no_det:
+                link_scene_image(scene_dirs[i - 1], dst / split)
             det_lists[split].append(det_record)
             recog_lists[split].extend(recog_records)
             if i % 250 == 0:
@@ -379,13 +397,15 @@ def main() -> None:
         'task_name': 'textrecog',
     }
     for split in ('train', 'val'):
-        write_json(dst / split / 'textdet.json', det_metainfo,
-                   det_lists[split])
+        if not args.no_det:
+            write_json(dst / split / 'textdet.json', det_metainfo,
+                       det_lists[split])
         write_json(dst / split / 'textrecog.json', recog_metainfo,
                    recog_lists[split])
 
     print('\nsummary:')
-    print(f'  scenes: {len(scene_dirs)} ({len(skipped)} skipped)')
+    print(f'  scenes: {len(scene_dirs)} ({len(skipped)} skipped, '
+          f'{len(excluded)} excluded by name)')
     for w in skipped:
         print(f'    {w}')
     for split in ('train', 'val'):
